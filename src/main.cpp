@@ -1,6 +1,6 @@
-#include <iostream>
+#include <reproc/run.h>
 
-int main(int argc, char** argv) {
-    std::cout << "Hello, world!\n";
-    return 0;
+int main(void) {
+    const char* args[] = {"echo", "Hello, world!", NULL};
+    return reproc_run(args, (reproc_options){0});
 }

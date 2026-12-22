@@ -12,4 +12,13 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
     "src/*.cpp" "src/*.c"
 )
 
+set(REPROC++ ON)
+
 add_executable(mchess ${SOURCES})
+
+set(REPROC++ ON)
+add_subdirectory(thirdparty/reproc/)
+
+target_link_libraries(mchess reproc)
+
+target_include_directories(mchess PUBLIC "thirdparty/reproc/reproc/include")

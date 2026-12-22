@@ -1,0 +1,3 @@
+[submodule "thirdparty/reproc"]
+	path = thirdparty/reproc
+	url = https://github.com/daandemeyer/reproc.git
