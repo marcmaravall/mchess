@@ -1,6 +1,14 @@
-#include <reproc/run.h>
+#include <iostream>
 
-int main(void) {
-    const char* args[] = {"echo", "Hello, world!", NULL};
-    return reproc_run(args, (reproc_options){0});
+#include "core/uci_engine.hpp"
+
+int main() {
+    const char* args[] = {"stockfish", NULL};
+    MChess::UCIEngine engine = MChess::UCIEngine(args);
+    std::string cmd{};
+    engine.SendCommand("uci\n");
+    while (std::getline(std::cin, cmd)) {
+        engine.SendCommand(cmd + "\n");
+    }
+    return 0;
 }
