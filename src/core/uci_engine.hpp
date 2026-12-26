@@ -18,11 +18,12 @@ private:
 
 private:
     void ReadStdOut();
+    void ReadLine(std::string& out) const;
 
 public:
     void SendCommand(std::string_view cmd);
 
-    [[nodiscard]] bool IsReady() const;
+    [[nodiscard]] bool IsReady();
     [[nodiscard]] bool IsRunning() const { return m_running; }
 
 public:

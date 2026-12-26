@@ -2,8 +2,10 @@
 
 #include <assert.h>
 
+#include <chrono>
 #include <cstring>
 #include <iostream>
+#include <thread>
 
 #include "reproc++/reproc.hpp"
 
@@ -46,12 +48,38 @@ void UCIEngine::ReadStdOut() {
         memcpy((m_processOut) + m_processOutSize, buffer, bytesRead);
         m_processOutSize += bytesRead;
         m_processOut[m_processOutSize] = '\0';
-        std::cout << buffer;
+        // std::cout << buffer;
     }
 }
 
 void UCIEngine::SendCommand(std::string_view cmd) {
     m_process.write((const uint8_t*)cmd.data(), cmd.size());
+}
+
+void UCIEngine::ReadLine(std::string& out) const {
+    // skip last \n
+    int last = m_processOutSize - 2;
+    while (last >= 0 && m_processOut[last] != '\n') {
+        last--;
+    }
+    int i = out.size();
+    size_t newSize = out.size() + m_processOutSize - ++last;
+    out.resize(newSize);
+    for (int j = last; j < m_processOutSize; j++, i++) {
+        out[i] = m_processOut[j];
+    }
+}
+
+bool UCIEngine::IsReady() {
+    // FIXME: what the fuck
+
+    // std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    SendCommand("isready\n");
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::string response{};
+    ReadLine(response);
+    // std::cout << "RESPONSE: " << response;
+    return response == "readyok\n";
 }
 
 }  // namespace MChess
