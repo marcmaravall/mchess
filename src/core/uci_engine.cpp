@@ -15,6 +15,21 @@ bool UCIEngine::UCINewGame() {
     return true;
 }
 
+bool UCIEngine::SetOption(const std::string& name,
+                          const std::optional<std::string>& val) {
+    std::string cmd = "setoption " + name;
+    if (val) {
+        cmd += " value ";
+        cmd += *val;
+    }
+    cmd += "\n";
+    m_uciOptions.Set(cmd, *val);
+    return SendCommand(cmd);
+}
+
+bool UCIEngine::Quit() { return SendCommand("quit\n"); }
+
+// TODO: set m_uciOptions to default values
 UCIEngine::UCIEngine(const char* args[]) {
     // ignore sigpipe
 #ifdef SIGPIPE

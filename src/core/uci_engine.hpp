@@ -10,6 +10,17 @@
 
 namespace MChess {
 
+// TODO: Implement commands (+ means implemented):
+// - quit
+// - uci
+// - setoption              +
+// - position
+// - ucinewgame             +
+// - isready                +
+// - go
+// - stop
+// - ponderhit
+
 class UCIEngine {
 private:
     reproc::process m_process;
@@ -31,15 +42,21 @@ private:
 private:
     void ReadStdOut();
 
+    UCIOptions m_uciOptions;
+
 public:
     bool SendCommand(std::string_view cmd);
 
     std::optional<std::string> NextLine(
         std::optional<std::chrono::milliseconds> timeout = std::nullopt);
 
+    bool Quit();
     bool UCINewGame();
+    bool SetOption(const std::string& name,
+                   const std::optional<std::string>& val);
+    [[nodiscard]] UCIOptions GetUCIOptions() const { return m_uciOptions; }
+
     [[nodiscard]] bool IsReady();
-    // [[nodsicard]] UCIOptions GetUCIOptions();
     [[nodiscard]] bool IsRunning() const { return m_running; }
 
 public:
