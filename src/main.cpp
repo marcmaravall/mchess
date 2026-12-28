@@ -4,16 +4,21 @@
 
 int main() {
     const char* args[] = {"stockfish", NULL};
-    MChess::UCIEngine engine = MChess::UCIEngine(args);
-    std::string cmd{};
-    bool isReady = engine.IsReady();
-    if (isReady) {
-        std::cout << "IS READY\n";
-    } else {
-        std::cout << "IS NOT READY\n";
-    }
-    while (std::getline(std::cin, cmd)) {
-        engine.SendCommand(cmd + "\n");
+    try {
+        MChess::UCIEngine engine(args);
+        std::string cmd{};
+        bool isReady = engine.IsReady();
+        if (isReady) {
+            std::cout << "IS READY\n";
+        } else {
+            std::cout << "IS NOT READY\n";
+        }
+        if (engine.UCINewGame()) {
+            std::cout << "NEW GAME\n";
+        }
+    } catch (const std::system_error& e) {
+        std::cerr << "Engine error: " << e.what() << "\n";
+        return 1;
     }
     return 0;
 }

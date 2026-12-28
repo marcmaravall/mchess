@@ -1,85 +1,150 @@
 #include "uci_engine.hpp"
 
-#include <assert.h>
+// #define PRINT_STDOUT
 
-#include <chrono>
-#include <cstring>
 #include <iostream>
-#include <thread>
 
 #include "reproc++/reproc.hpp"
 
 namespace MChess {
 
-// TODO do not use assert
+bool UCIEngine::UCINewGame() {
+    if (!SendCommand("ucinewgame\n")) {
+        return false;
+    }
+    return true;
+}
 
 UCIEngine::UCIEngine(const char* args[]) {
-    m_process = reproc::process();
+    // ignore sigpipe
+#ifdef SIGPIPE
+    std::signal(SIGPIPE, SIG_IGN);
+#endif
     reproc::options options;
     options.redirect.out.type = reproc::redirect::type::pipe;
     options.redirect.in.type = reproc::redirect::type::pipe;
     auto result = m_process.start(args, options);
-    assert(result.value() >= 0);
+    if (result.value()) {
+        throw std::system_error(result, "Failed to start UCI engine");
+    }
     m_reader = std::thread(&UCIEngine::ReadStdOut, this);
 }
 
 UCIEngine::~UCIEngine() {
-    auto result = m_process.terminate();
-    assert(result.value());
     m_running = false;
+    m_process.stop((reproc::stop_actions){
+        {reproc::stop::terminate, std::chrono::milliseconds(1000)},
+        {reproc::stop::kill, std::chrono::milliseconds(1000)},
+        {reproc::stop::noop, std::chrono::milliseconds(0)},
+    });
     if (m_reader.joinable()) {
         m_reader.join();
     }
 }
 
 void UCIEngine::ReadStdOut() {
-    std::pair<size_t, std::error_code> result;
+    uint8_t buffer[4096]{};
     while (m_running) {
-        uint8_t buffer[4096];
-        result = m_process.read(reproc::stream::out, buffer, sizeof buffer);
-        if (result.second.value() != 0) {
-            m_running = false;
+        auto [bytesRead, ec] =
+            m_process.read(reproc::stream::out, buffer, sizeof buffer);
+        if (ec) {
+            if (ec == std::errc::operation_would_block) {
+                continue;
+            }
             break;
         }
-        size_t bytesRead = result.first;
-        char* c =
-            (char*)realloc(m_processOut, m_processOutSize + bytesRead + 1);
-        m_processOut = (uint8_t*)c;
-        memcpy((m_processOut) + m_processOutSize, buffer, bytesRead);
-        m_processOutSize += bytesRead;
-        m_processOut[m_processOutSize] = '\0';
-        // std::cout << buffer;
+        if (bytesRead == 0) {
+            break;
+        }
+#ifdef PRINT_STDOUT
+        std::cout << (const char*)buffer;
+#endif
+        m_partial.append((const char*)buffer, bytesRead);
+        bool hasLine = false;
+        {
+            std::lock_guard lock(m_mutex);
+            for (size_t pos = m_partial.find('\n'); pos != std::string::npos;
+                 pos = m_partial.find('\n')) {
+                std::string line = m_partial.substr(0, pos);
+                m_partial.erase(0, pos + 1);
+                if (!line.empty() && line.back() == '\r') {
+                    line.pop_back();
+                }
+                m_lines.push_back(std::move(line));
+                hasLine = true;
+            }
+        }
+        if (hasLine) {
+            m_cv.notify_all();
+        }
     }
+    {
+        std::lock_guard lock(m_mutex);
+        if (!m_partial.empty()) {
+            if (m_partial.back() == '\r') {
+                m_partial.pop_back();
+            }
+            m_lines.push_back(std::move(m_partial));
+        }
+        m_eof = true;
+    }
+    m_cv.notify_all();
 }
 
-void UCIEngine::SendCommand(std::string_view cmd) {
-    m_process.write((const uint8_t*)cmd.data(), cmd.size());
+bool UCIEngine::SendCommand(std::string_view cmd) {
+    size_t offset = 0;
+    while (offset < cmd.size()) {
+        auto [written, ec] = m_process.write(
+            reinterpret_cast<const uint8_t*>(cmd.data()) + offset,
+            cmd.size() - offset);
+        if (ec || written == 0) {
+            return false;
+        }
+        offset += written;
+    }
+    return true;
 }
 
-void UCIEngine::ReadLine(std::string& out) const {
-    // skip last \n
-    int last = m_processOutSize - 2;
-    while (last >= 0 && m_processOut[last] != '\n') {
-        last--;
+std::optional<std::string> UCIEngine::NextLine(
+    std::optional<std::chrono::milliseconds> timeout) {
+    std::unique_lock lock(m_mutex);
+    auto ready = [&] { return !m_lines.empty() || m_eof; };
+    if (timeout && !m_cv.wait_for(lock, *timeout, ready)) {
+        return std::nullopt;
+    } else {
+        m_cv.wait(lock, ready);
     }
-    int i = out.size();
-    size_t newSize = out.size() + m_processOutSize - ++last;
-    out.resize(newSize);
-    for (int j = last; j < m_processOutSize; j++, i++) {
-        out[i] = m_processOut[j];
+    if (m_lines.empty()) {
+        return std::nullopt;
     }
+    std::string res = std::move(m_lines.front());
+    m_lines.pop_front();
+    return res;
 }
 
 bool UCIEngine::IsReady() {
-    // FIXME: what the fuck
-
-    // std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    SendCommand("isready\n");
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
-    std::string response{};
-    ReadLine(response);
-    // std::cout << "RESPONSE: " << response;
-    return response == "readyok\n";
+    if (!SendCommand("isready\n")) {
+        return false;
+    }
+    // FIXME: don't hardcode time
+    constexpr auto kReadyTimeout = std::chrono::seconds(5);
+    const auto deadline = std::chrono::steady_clock::now() + kReadyTimeout;
+    for (;;) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now > deadline) {
+            return false;
+        }
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline -
+                                                                  now);
+        auto line = NextLine(remaining);
+        if (!line) {
+            return false;
+        }
+        if (*line == "readyok") {
+            return true;
+        }
+    }
 }
 
 }  // namespace MChess

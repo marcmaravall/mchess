@@ -1,8 +1,12 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
+#include <deque>
 #include <reproc++/run.hpp>
 #include <thread>
+
+#include "uci_options.hpp"
 
 namespace MChess {
 
@@ -11,24 +15,39 @@ private:
     reproc::process m_process;
     std::atomic_bool m_running{true};
 
-    uint8_t* m_processOut = NULL;
-    size_t m_processOutSize = 0;
+private:
+    std::string m_partial;
 
+    std::mutex m_mutex;
+    std::condition_variable m_cv;
+
+private:
+    std::deque<std::string> m_lines;
+    bool m_eof = false;
+
+private:
     std::thread m_reader;
 
 private:
     void ReadStdOut();
-    void ReadLine(std::string& out) const;
 
 public:
-    void SendCommand(std::string_view cmd);
+    bool SendCommand(std::string_view cmd);
 
+    std::optional<std::string> NextLine(
+        std::optional<std::chrono::milliseconds> timeout = std::nullopt);
+
+    bool UCINewGame();
     [[nodiscard]] bool IsReady();
+    // [[nodsicard]] UCIOptions GetUCIOptions();
     [[nodiscard]] bool IsRunning() const { return m_running; }
 
 public:
-    UCIEngine(const char* args[]);
+    explicit UCIEngine(const char* args[]);
     ~UCIEngine();
+
+    UCIEngine(const UCIEngine&) = delete;
+    UCIEngine& operator=(const UCIEngine&) = delete;
 };
 
 }  // namespace MChess
