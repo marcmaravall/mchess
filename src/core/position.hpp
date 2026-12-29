@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 
+#include "move.hpp"
+
 namespace MChess {
 
 // TODO: move consts to other file
@@ -32,6 +34,9 @@ private:
 
 public:
     std::string ToFen() const;
+
+public:
+    void MakeMove(const Move move);
 
 public:
     Position() = default;

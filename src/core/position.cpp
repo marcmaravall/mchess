@@ -147,4 +147,26 @@ std::string Position::ToFen() const {
     return fen;
 }
 
+// This function does not check if the move is legal
+void Position::MakeMove(const Move move) {
+    m_bitboards[move.PieceType] &= ~(1ULL << move.From);
+    if (move.CapturedPiece < 12) {
+        m_bitboards[move.CapturedPiece] &= ~(1ULL << move.To);
+    }
+    if (move.Promotion < 12) {
+        m_bitboards[move.Promotion] |= (1ULL << move.To);
+    } else {  // no promotion
+        m_bitboards[move.PieceType] |= 1ULL << move.To;
+    }
+    // TODO: implement castling
+    constexpr uint8_t whiteKingCastling = 0, whiteCastlingQueen = 0,
+                      blackKingCastling = 0, blackQueenCastling = 0;
+    // move
+    if (move.CastlingMode == Castling::SHORT) {
+        if (m_turn) {
+        } else {
+        }
+    }
+}
+
 }  // namespace MChess
