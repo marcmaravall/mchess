@@ -1,4 +1,4 @@
-#include "uci_options.hpp"
+#include "options.hpp"
 
 namespace MChess {
 

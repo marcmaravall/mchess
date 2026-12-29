@@ -6,7 +6,7 @@
 #include <reproc++/run.hpp>
 #include <thread>
 
-#include "uci_options.hpp"
+#include "options.hpp"
 
 namespace MChess {
 
