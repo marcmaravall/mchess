@@ -2,6 +2,7 @@
 
 // #define PRINT_STDOUT
 
+#include <core/utils.hpp>
 #include <iostream>
 
 #include "reproc++/reproc.hpp"
@@ -160,6 +161,23 @@ bool UCIEngine::IsReady() {
             return true;
         }
     }
+}
+
+bool UCIEngine::SetStartPosition() {
+    return SendCommand("position startpos\n");
+}
+
+bool UCIEngine::SetPosition(const std::string_view uciPos,
+                            const std::vector<Move>& moves) {
+    std::string cmd{"position "};
+    cmd += uciPos;
+    cmd += ' ';
+    for (const auto& move : moves) {
+        cmd += Utils::MoveToUCIString(move);
+        cmd += " ";
+    }
+    cmd.back() = '\n';
+    return SendCommand(cmd);
 }
 
 }  // namespace MChess

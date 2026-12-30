@@ -22,3 +22,5 @@ target_link_libraries(mchess reproc++)
 
 target_include_directories(mchess PUBLIC "thirdparty/reproc/reproc/include")
 target_include_directories(mchess PUBLIC "thirdparty/reproc/reproc++/include")
+
+target_include_directories(mchess PUBLIC "src/")

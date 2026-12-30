@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <core/move.hpp>
 #include <deque>
 #include <reproc++/run.hpp>
 #include <thread>
@@ -14,7 +15,7 @@ namespace MChess {
 // - quit
 // - uci
 // - setoption              +
-// - position
+// - position               +
 // - ucinewgame             +
 // - isready                +
 // - go
@@ -58,6 +59,10 @@ public:
 
     [[nodiscard]] bool IsReady();
     [[nodiscard]] bool IsRunning() const { return m_running; }
+
+    bool SetStartPosition();
+    bool SetPosition(const std::string_view uci,
+                     const std::vector<Move>& moves);
 
 public:
     explicit UCIEngine(const char* args[]);

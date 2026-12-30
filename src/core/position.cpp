@@ -3,38 +3,9 @@
 #include <cctype>
 #include <sstream>
 
+#include "utils.hpp"
+
 namespace MChess {
-
-// TODO: put this in other file
-namespace {
-
-std::string ConvertToBoardPosition(uint8_t squareIndex) {
-    return squareIndex < 64 ? BOARD_STRINGS[squareIndex] : "null";
-}
-
-int PieceIndexFromChar(char c) {
-    for (int i = 0; i < 12; ++i) {
-        if (PIECE_CHAR[i] == c) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-uint8_t SquareFromString(const std::string& sq) {
-    if (sq.size() != 2) {
-        return 0xFF;
-    }
-    char file = std::tolower(sq[0]);
-    char rank = sq[1];
-    if (file < 'a' || file > 'h' || rank < '1' || rank > '8') {
-        return 0xFF;
-    }
-    uint8_t fileIndex = file - 'a';
-    uint8_t rankIndex = rank - '1';
-    return rankIndex * 8 + fileIndex;
-}
-}  // namespace
 
 Position::Position(const std::string_view fen) {
     std::istringstream ss{std::string(fen)};
@@ -61,7 +32,7 @@ Position::Position(const std::string_view fen) {
             continue;
         }
 
-        int pieceIndex = PieceIndexFromChar(c);
+        int pieceIndex = Utils::PieceIndexFromChar(c);
         if (pieceIndex >= 0 && rank >= 0 && rank < 8 && file >= 0 && file < 8) {
             uint8_t square = rank * 8 + file;
             m_bitboards[pieceIndex] |= (1ULL << square);
@@ -73,7 +44,8 @@ Position::Position(const std::string_view fen) {
     m_whiteCastlingQueen = castling.find('Q') != std::string::npos;
     m_blackCastlingKing = castling.find('k') != std::string::npos;
     m_blackCastlingQueen = castling.find('q') != std::string::npos;
-    m_enPassant = (enPassant == "-") ? 0xFF : SquareFromString(enPassant);
+    m_enPassant =
+        (enPassant == "-") ? 0xFF : Utils::SquareFromString(enPassant);
     try {
         m_halfMoves = std::stoi(halfmove);
     } catch (...) {
@@ -100,7 +72,7 @@ std::string Position::ToFen() const {
                         fen += std::to_string(emptyCount);
                         emptyCount = 0;
                     }
-                    fen += PIECE_CHAR[piece];
+                    fen += Utils::PIECE_CHAR[piece];
                     pieceFound = true;
                     break;
                 }
@@ -138,7 +110,7 @@ std::string Position::ToFen() const {
     fen += ' ' + castling;
     fen += ' ';
     if (m_enPassant < 64) {
-        fen += ConvertToBoardPosition(m_enPassant);
+        fen += Utils::ConvertToBoardPosition(m_enPassant);
     } else {
         fen += '-';
     }
