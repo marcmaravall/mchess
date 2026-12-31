@@ -3,9 +3,9 @@
 namespace MChess {
 
 void UCIOptions::Set(const std::string key, const std::string val) {
-    m_map[key] = val;
+    m_options[key] = val;
 }
 
-std::string UCIOptions::Get(const std::string key) { return m_map[key]; }
+std::string UCIOptions::Get(const std::string key) { return m_options[key]; }
 
 }  // namespace MChess

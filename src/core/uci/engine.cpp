@@ -28,7 +28,59 @@ bool UCIEngine::SetOption(const std::string& name,
     return SendCommand(cmd);
 }
 
+bool UCIEngine::ReadDefaultUCIOptions() {
+    if (!SendCommand("uci\n")) {
+        return false;
+    }
+    constexpr auto kReadyTimeout = std::chrono::seconds(5);
+    const auto deadline = std::chrono::steady_clock::now() + kReadyTimeout;
+    for (;;) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now > deadline) {
+            return false;
+        }
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline -
+                                                                  now);
+        auto line = NextLine(remaining);
+        if (!line) {
+            return false;
+        }
+        if (line == "uciok") {
+            return true;
+        }
+        std::stringstream ss(*line);
+        std::string token{};
+        while (ss >> token) {
+            if (token == "id") {
+                ss >> token;
+                if (token == "name") {
+                    while (ss >> token) {
+                        m_uciOptions.Name += token;
+                        m_uciOptions.Name += ' ';
+                    }
+                    m_uciOptions.Name.pop_back();
+                } else if (token == "author") {
+                    while (ss >> token) {
+                        m_uciOptions.Author += token;
+                        m_uciOptions.Author += ' ';
+                    }
+                    m_uciOptions.Author.pop_back();
+                } else {
+                    // non standard id type
+                }
+            } else if (token == "option") {
+                // TODO: parse option
+            }
+        }
+    }
+}
+
 bool UCIEngine::Quit() { return SendCommand("quit\n"); }
+
+bool UCIEngine::Stop() { return SendCommand("stop\n"); }
+
+bool UCIEngine::PonderHit() { return SendCommand("ponderhit\n"); }
 
 // TODO: set m_uciOptions to default values
 UCIEngine::UCIEngine(const char* args[]) {
@@ -44,6 +96,9 @@ UCIEngine::UCIEngine(const char* args[]) {
         throw std::system_error(result, "Failed to start UCI engine");
     }
     m_reader = std::thread(&UCIEngine::ReadStdOut, this);
+
+    if (!ReadDefaultUCIOptions()) {
+    }
 }
 
 UCIEngine::~UCIEngine() {
@@ -142,7 +197,6 @@ bool UCIEngine::IsReady() {
     if (!SendCommand("isready\n")) {
         return false;
     }
-    // FIXME: don't hardcode time
     constexpr auto kReadyTimeout = std::chrono::seconds(5);
     const auto deadline = std::chrono::steady_clock::now() + kReadyTimeout;
     for (;;) {
