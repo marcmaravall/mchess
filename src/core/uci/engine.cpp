@@ -5,6 +5,7 @@
 #include <core/utils.hpp>
 #include <iostream>
 
+#include "core/uci/options.hpp"
 #include "reproc++/reproc.hpp"
 
 namespace MChess {
@@ -24,7 +25,9 @@ bool UCIEngine::SetOption(const std::string& name,
         cmd += *val;
     }
     cmd += "\n";
-    m_uciOptions.Set(cmd, *val);
+    if (val) {
+        m_uciOptions.SetValue(cmd, *val);
+    }
     return SendCommand(cmd);
 }
 
@@ -70,7 +73,37 @@ bool UCIEngine::ReadDefaultUCIOptions() {
                     // non standard id type
                 }
             } else if (token == "option") {
-                // TODO: parse option
+                ss >> token;
+                UCIOption option;
+                if (token != "name") {
+                    continue;
+                }
+                std::string name{};
+                while (ss >> token) {
+                    if (token == "type") {
+                        break;
+                    }
+                    name += token;
+                    name += ' ';
+                }
+                name.pop_back();
+                std::string type{};
+                ss >> type;
+                if (type == "button") {
+                    option.Type = UCIOptionType::BUTTON;
+                } else if (type == "string") {
+                    option.Type = UCIOptionType::STRING;
+                } else if (type == "spin") {
+                    option.Type = UCIOptionType::SPIN;
+                } else if (type == "check") {
+                    option.Type = UCIOptionType::CHECK;
+                } else if (type == "combo") {
+                    option.Type = UCIOptionType::COMBO;
+                }
+                // TODO: parse default, min and max
+                option.Name = name;
+                std::cout << option.Name << " : " << (int)option.Type << " \n";
+                m_uciOptions.Set(name, option);
             }
         }
     }
